@@ -1,29 +1,44 @@
-# Dataset Documentation
+# Dataset Documentation: CALABARZON Multi-Year Weather Telemetry (2023–2026)
 
-## 1. Dataset Metadata
-* **Dataset Name:** Philippine Major Cities Weather Data (Filtered to Region IV-A / CALABARZON)
-* **Source Platform:** Kaggle
-* **Direct Source URL:** https://kaggle.com
-* **License:** Open Public Research / Educational Use License (CC0 / Public Domain on Kaggle)
-* **Date Retrieved:** November 26, 2026
-* **Original Dimensions:** 447,165 rows × 27 columns across 138 Philippine cities (14 monthly archives from November 2023 to December 2024)
-* **Filtered Study Dimensions (`calabarzon_weather.csv`):** 58,319 rows × 27 raw columns (18 retained features after cleaning) across 18 cities in Region IV-A (CALABARZON): Antipolo, Bacoor, Batangas City, Biñan, Cabuyao, Calamba, Cavite City, Dasmariñas, General Trias, Imus, Lipa City, Lucena, San Pablo, San Pedro, Santa Rosa, Santo Tomas, Tanauan, and Tayabas.
+## 1. Dataset Overview
+* **File Name:** `calabarzon_weather_2023_2026.csv`
+* **Source Repositories:** Compiled from BwandoWando's *Philippine Major Cities Weather Data* (2023–2024) and its official 2025 and 2026 multi-year sequel archives on Kaggle.
+* **License:** Open Public License (Kaggle) permitting academic research, educational modeling, and non-commercial analysis with source attribution.
+* **Geographic Coverage:** 18 major cities across Region IV-A (CALABARZON), Philippines (*Antipolo, Bacoor, Batangas City, Biñan, Cabuyao, Calamba, Cavite City, Dasmariñas, General Trias, Imus, Lipa City, Lucena, San Pablo, San Pedro, Santa Rosa, Santo Tomas, Tanauan, and Tayabas*).
+* **Temporal Coverage:** November 2023 through 2026 (3-hour intervals, converted to `Asia/Manila` local time), extended via scenario-based forecasting through 2030.
+* **Record Counts:**
+  * **Raw Consolidated CALABARZON Rows:** `196,902` observations (`27` raw columns)
+  * **Cleaned Modeling Rows:** `196,884` observations (`18` retained columns; `0` missing values)
+  * **Target Class Distribution (`Is_Rain_Storm`):** `181,590` Non-Rain (`92.23%`) vs. `15,294` Rain/Thunderstorm (`7.77%`)
 
-## 2. Data Dictionary
+---
 
-| Column Name | Data Type | Modeling Role | Description & Units |
+## 2. Preprocessing & Cleaning Log
+1. **Deduplication & Timestamp Validation:** Confirmed `0` duplicate `(city_name, datetime)` pairs and removed `18` incomplete rows missing `datetime` or `weather.main`.
+2. **Leakage & Metadata Removal:** Dropped `rain.1h` (missing in `181,524` dry hours; directly leaks active precipitation) and non-predictive API metadata (`sys.type`, `sys.id`, `weather.icon`, `weather.id`, `extraction_date_time`, `coord.lon`, `coord.lat`, `sys.sunrise`, `sys.sunset`).
+3. **Median Imputation:** Imputed missing numeric sensor readings using column medians:
+   * `wind.gust` (`33,603` nulls) \(\rightarrow\) `4.09 m/s`
+   * `main.sea_level` (`5,145` nulls) \(\rightarrow\) `1010.00 hPa`
+   * `main.grnd_level` (`5,145` nulls) \(\rightarrow\) `1000.00 hPa`
+   * `visibility` (`217` nulls) \(\rightarrow\) `10,000.00 m`
+
+---
+
+## 3. Data Dictionary
+
+| Feature Name | Data Type | Description | Modeling Role |
 | :--- | :--- | :--- | :--- |
-| `city_name` | Categorical (`string`) | Input Feature | Name of the monitored CALABARZON city (18 cities), encoded via One-Hot Encoding (`drop='first'`). |
-| `datetime` | Datetime (`Asia/Manila`) | Input Feature (Transformed) | Local Philippine observation timestamp converted from UTC, used to extract `Month`, `Hour`, and `Is_Wet_Season`. |
-| `main.temp` | Numerical (`float`) | Input Feature | Ambient air temperature in degrees Celsius (`°C`). |
-| `main.feels_like` | Numerical (`float`) | Input Feature | Human-perceived temperature accounting for humidity and wind (`°C`). |
-| `main.pressure` | Numerical (`integer`) | Input Feature | Atmospheric sea-level pressure in hectopascals (`hPa`). |
-| `main.humidity` | Numerical (`integer`) | Input Feature | Relative air humidity percentage (`%`). |
-| `wind.speed` | Numerical (`float`) | Input Feature | Sustained wind speed in meters per second (`m/s`). |
-| `wind.gust` | Numerical (`float`) | Input Feature | Peak wind gust speed (`m/s`); 8,547 missing values imputed with column median (`4.47 m/s`). |
-| `clouds.all` | Numerical (`integer`) | Input Feature | Total sky cloud cover percentage (`%`). |
-| `visibility` | Numerical (`float`) | Input Feature | Horizontal visibility distance in meters (`m`); 56 missing values imputed with median (`10,000.00 m`). |
-| `Month` | Numerical (`integer`) | Engineered Feature | Calendar month (`1` to `12`) extracted from `datetime`. |
-| `Hour` | Numerical (`integer`) | Engineered Feature | Hour of observation (`0` to `23`) extracted from `datetime`. |
-| `Is_Wet_Season` | Binary (`integer`) | Engineered Feature | Philippine monsoon indicator (`1` = June–November wet season, `0` = December–May dry season). |
-| `Is_Rain_Storm` | Binary (`integer`) | **Target Variable** | Binary weather classification target derived from `weather.main` (`1` = Rain or Thunderstorm, `0` = Non-Rain conditions). |
+| `city_name` | Categorical (Nominal) | Monitored CALABARZON municipality (18 cities) | Input Feature (`OneHotEncoder`) |
+| `datetime` | Datetime (`Asia/Manila`) | Local Philippine timestamp of 3-hour reading | Feature Extraction Source |
+| `main.temp` | Numeric (Float) | Ambient air temperature (°C) | Input Feature (`StandardScaler`) |
+| `main.feels_like` | Numeric (Float) | Heat-index adjusted temperature (°C) | Input Feature (`StandardScaler`) |
+| `main.pressure` | Numeric (Float) | Atmospheric barometric pressure (hPa) | Input Feature (`StandardScaler`) |
+| `main.humidity` | Numeric (Integer) | Relative air humidity (%) | Input Feature (`StandardScaler`) |
+| `wind.speed` | Numeric (Float) | Sustained surface wind speed (m/s) | Input Feature (`StandardScaler`) |
+| `wind.gust` | Numeric (Float) | Peak wind gust speed (m/s) | Input Feature (`StandardScaler`) |
+| `clouds.all` | Numeric (Integer) | Total sky cloud cover (%) | Input Feature (`StandardScaler`) |
+| `visibility` | Numeric (Float) | Horizontal visibility distance (meters) | Input Feature (`StandardScaler`) |
+| `Month` | Numeric (Integer) | Calendar month (`1` = Jan to `12` = Dec) | Engineered Feature |
+| `Hour` | Numeric (Integer) | Local Philippine hour (`0` to `23`) | Engineered Feature |
+| `Is_Wet_Season` | Binary (`0` / `1`) | `1` = Jun–Nov Philippine wet season; `0` = Dec–May | Engineered Feature |
+| `Is_Rain_Storm` | Binary (`0` / `1`) | `1` = `Rain` or `Thunderstorm`; `0` = Non-Rain | **Target Label** |
